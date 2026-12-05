@@ -4,16 +4,24 @@
 @php($mesKpi = $mes === 'todos' ? $mesActual : $mes)
 @php($este = collect($f['meses'])->firstWhere('mes', $mesKpi) ?? ['entradas' => 0, 'salidas' => 0])
 @php($nombreMes = fn ($m) => ucfirst(\Carbon\Carbon::createFromFormat('!Y-m', $m)->locale('es')->translatedFormat('F Y')))
-@php($opciones = collect($f['meses'])->pluck('mes')->push($mesActual)->push($mesKpi)->unique()->sortDesc()->values())
+@php($primero = min(collect($f['meses'])->pluck('mes')->push($mesKpi)->push($mesActual)->all()))
+@php($opciones = collect(\Carbon\CarbonPeriod::create($primero.'-01', '1 month', $mesActual.'-01'))->map(fn ($d) => $d->format('Y-m'))->reverse()->values())
 <form method="get" class="fila" style="margin-bottom:12px">
   <label>Mes <select name="mes" onchange="this.form.submit()">
     @foreach ($opciones as $m)<option value="{{ $m }}" @selected($m === $mes)>{{ $nombreMes($m) }}</option>@endforeach
     <option value="todos" @selected($mes === 'todos')>Todos los meses</option>
   </select></label>
   <noscript><button>Ver</button></noscript>
+  @if ($mes !== 'todos')
+    <a href="{{ route('gastos.index', ['desde' => $mes.'-01', 'hasta' => \Carbon\Carbon::createFromFormat('!Y-m', $mes)->endOfMonth()->toDateString()]) }}">Ver los gastos de {{ $nombreMes($mes) }}</a>
+  @endif
 </form>
+@php($esHoy = $corte->isToday())
+@unless ($esHoy)
+  <p class="ayuda">Saldos, tarjetas, caja chica y deudas como quedaron al cierre del {{ $corte->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y') }}.</p>
+@endunless
 <div class="kpis">
-  <div class="kpi"><div class="t">Disponible real</div><div class="v {{ $f['disponible'] >= 0 ? 'pos' : 'neg' }}">{{ dinero($f['disponible']) }}</div>
+  <div class="kpi"><div class="t">Disponible real{{ $esHoy ? '' : ' al '.$corte->format('d/m/Y') }}</div><div class="v {{ $f['disponible'] >= 0 ? 'pos' : 'neg' }}">{{ dinero($f['disponible']) }}</div>
     <div class="s">bancos + caja chica − tarjetas − por reembolsar</div></div>
   <div class="kpi"><div class="t">Entró {{ $mesKpi === $mesActual ? 'este mes' : 'en '.$nombreMes($mesKpi) }}</div><div class="v pos">{{ dinero($este['entradas']) }}</div></div>
   <div class="kpi"><div class="t">Salió {{ $mesKpi === $mesActual ? 'este mes' : 'en '.$nombreMes($mesKpi) }}</div><div class="v neg">{{ dinero($este['salidas']) }}</div><div class="s">incluye compras con tarjeta</div></div>
