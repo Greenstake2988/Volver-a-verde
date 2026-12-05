@@ -185,6 +185,26 @@ class FinanzasTest extends TestCase
         $this->actingAs($admin)->get(route('flujo'))->assertOk()->assertSee('Contar la caja');
     }
 
+    public function test_flujo_se_puede_ver_por_mes(): void
+    {
+        $debito = Cuenta::where('tipo', 'debito')->first();
+        $debito->update(['saldo_inicial' => 0, 'fecha_saldo' => '2026-10-01']);
+        $this->travelTo('2026-12-05');
+        Movimiento::create(['cuenta_id' => $debito->id, 'fecha' => '2026-10-15', 'monto' => 100, 'concepto' => 'Mov de octubre']);
+        Movimiento::create(['cuenta_id' => $debito->id, 'fecha' => '2026-11-15', 'monto' => 250, 'concepto' => 'Mov de noviembre']);
+
+        $nov = collect((new Finanzas)->flujo(soloMes: '2026-11')['movimientos']);
+        $this->assertSame(['Mov de noviembre'], $nov->pluck('concepto')->all());
+        $this->assertCount(2, (new Finanzas)->flujo()['movimientos']);
+
+        $this->actingAs(User::factory()->create(['admin' => true]));
+        $this->get(route('flujo', ['mes' => '2026-11']))->assertOk()
+            ->assertSee('Entró en Noviembre 2026')->assertSee('Mov de noviembre')->assertDontSee('Mov de octubre');
+        $this->get(route('flujo', ['mes' => 'todos']))->assertOk()->assertSee('Mov de octubre')->assertSee('Mov de noviembre');
+        $this->get(route('flujo'))->assertOk()->assertSee('Entró este mes')->assertSee('No hay movimientos en este mes');
+        $this->get(route('flujo', ['mes' => 'basura']))->assertOk();
+    }
+
     public function test_socio_registra_renta_en_efectivo_que_cuenta_como_ingreso_del_cuarto(): void
     {
         $caja = Cuenta::caja();

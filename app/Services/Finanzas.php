@@ -230,7 +230,8 @@ class Finanzas
             })->values()->all();
     }
 
-    public function flujo(?CarbonImmutable $hoy = null): array
+    /** $soloMes ('2026-11') limita la lista de movimientos a ese mes; sin mes salen los últimos 200 de todos. */
+    public function flujo(?CarbonImmutable $hoy = null, ?string $soloMes = null): array
     {
         $hoy = ($hoy ?? CarbonImmutable::today())->toDateString();
         $cuentas = Cuenta::orderBy('id')->get()->keyBy('id');
@@ -332,7 +333,7 @@ class Finanzas
             'disponible' => array_sum($saldos) - $totalReembolsar,
             'por_cobrar' => $porCobrar,
             'meses' => array_values($meses),
-            'movimientos' => self::paraMostrar($lineas, $cuentas),
+            'movimientos' => self::paraMostrar($soloMes ? $lineas->filter(fn ($l) => str_starts_with($l['fecha'], $soloMes)) : $lineas, $cuentas),
         ];
     }
 }

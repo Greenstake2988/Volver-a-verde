@@ -1,12 +1,22 @@
 @extends('layouts.app', ['titulo' => 'Flujo de efectivo'])
 @section('contenido')
 @php($mesActual = now()->format('Y-m'))
-@php($este = collect($f['meses'])->firstWhere('mes', $mesActual) ?? ['entradas' => 0, 'salidas' => 0])
+@php($mesKpi = $mes === 'todos' ? $mesActual : $mes)
+@php($este = collect($f['meses'])->firstWhere('mes', $mesKpi) ?? ['entradas' => 0, 'salidas' => 0])
+@php($nombreMes = fn ($m) => ucfirst(\Carbon\Carbon::createFromFormat('!Y-m', $m)->locale('es')->translatedFormat('F Y')))
+@php($opciones = collect($f['meses'])->pluck('mes')->push($mesActual)->push($mesKpi)->unique()->sortDesc()->values())
+<form method="get" class="fila" style="margin-bottom:12px">
+  <label>Mes <select name="mes" onchange="this.form.submit()">
+    @foreach ($opciones as $m)<option value="{{ $m }}" @selected($m === $mes)>{{ $nombreMes($m) }}</option>@endforeach
+    <option value="todos" @selected($mes === 'todos')>Todos los meses</option>
+  </select></label>
+  <noscript><button>Ver</button></noscript>
+</form>
 <div class="kpis">
   <div class="kpi"><div class="t">Disponible real</div><div class="v {{ $f['disponible'] >= 0 ? 'pos' : 'neg' }}">{{ dinero($f['disponible']) }}</div>
     <div class="s">bancos + caja chica − tarjetas − por reembolsar</div></div>
-  <div class="kpi"><div class="t">Entró este mes</div><div class="v pos">{{ dinero($este['entradas']) }}</div></div>
-  <div class="kpi"><div class="t">Salió este mes</div><div class="v neg">{{ dinero($este['salidas']) }}</div><div class="s">incluye compras con tarjeta</div></div>
+  <div class="kpi"><div class="t">Entró {{ $mesKpi === $mesActual ? 'este mes' : 'en '.$nombreMes($mesKpi) }}</div><div class="v pos">{{ dinero($este['entradas']) }}</div></div>
+  <div class="kpi"><div class="t">Salió {{ $mesKpi === $mesActual ? 'este mes' : 'en '.$nombreMes($mesKpi) }}</div><div class="v neg">{{ dinero($este['salidas']) }}</div><div class="s">incluye compras con tarjeta</div></div>
   <div class="kpi"><div class="t">Por cobrar</div><div class="v">{{ dinero($f['por_cobrar']) }}</div><div class="s">reservas futuras</div></div>
   @if ($f['total_nos_deben'] > 0)
     <div class="kpi"><div class="t">Socios le deben al negocio</div><div class="v">{{ dinero($f['total_nos_deben']) }}</div><div class="s">gastos personales con tarjetas del negocio</div></div>
@@ -167,7 +177,7 @@
   <table class="tabla">
     <tr><th>Mes</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Neto</th><th class="n">Posición al cierre</th></tr>
     @foreach (array_reverse($f['meses']) as $m)
-      <tr><td>{{ $m['mes'] }}</td><td class="n pos">{{ dinero($m['entradas']) }}</td><td class="n neg">{{ dinero($m['salidas']) }}</td><td class="n">{{ dinero($m['entradas'] - $m['salidas']) }}</td><td class="n">{{ dinero($m['saldo_final']) }}</td></tr>
+      <tr><td><a href="{{ route('flujo', ['mes' => $m['mes']]) }}">{{ $m['mes'] }}</a></td><td class="n pos">{{ dinero($m['entradas']) }}</td><td class="n neg">{{ dinero($m['salidas']) }}</td><td class="n">{{ dinero($m['entradas'] - $m['salidas']) }}</td><td class="n">{{ dinero($m['saldo_final']) }}</td></tr>
     @endforeach
   </table>
 </div>
@@ -188,7 +198,7 @@
 @endcan
 
 <div class="card">
-  <h2>Movimientos</h2>
+  <h2>Movimientos {{ $mes === 'todos' ? '(los últimos 200)' : 'de '.$nombreMes($mes) }}</h2>
   <p class="ayuda">Los pagos de tarjeta y los traspasos a la caja chica salen en gris en un solo renglón: pasan dinero de una cuenta a otra y no cuentan como gasto. Los gastos se borran desde Gastos.</p>
   <table class="tabla">
     <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="n">Monto</th><th></th></tr>
@@ -206,6 +216,9 @@
           @if (! empty($m['gasto_id']))<a class="link" href="{{ route('gastos.index') }}">ver en Gastos</a>@endif
         </td></tr>
     @endforeach
+    @if (empty($f['movimientos']))
+      <tr><td colspan="5" class="ayuda">No hay movimientos en este mes.</td></tr>
+    @endif
   </table>
 </div>
 @endsection
