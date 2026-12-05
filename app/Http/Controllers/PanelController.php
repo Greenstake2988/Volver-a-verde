@@ -36,10 +36,17 @@ class PanelController extends Controller
         return view('resumen', ['r' => $r, 'periodo' => $periodo, 'conclusion' => $finanzas->conclusiones($r)]);
     }
 
-    public function flujo(Finanzas $finanzas)
+    public function flujo(Request $request, Finanzas $finanzas)
     {
+        // Mes a revisar ('2026-11'); por defecto el actual. 'todos' = sin filtro de mes.
+        $mes = (string) $request->query('mes', now()->format('Y-m'));
+        if ($mes !== 'todos' && ! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes)) {
+            $mes = now()->format('Y-m');
+        }
+
         return view('flujo', [
-            'f' => $finanzas->flujo(),
+            'mes' => $mes,
+            'f' => $finanzas->flujo(soloMes: $mes === 'todos' ? null : $mes),
             'cuentas' => Cuenta::orderBy('id')->get(),
             'caja' => Cuenta::caja(),
             'usuarios' => User::orderBy('name')->get(),
