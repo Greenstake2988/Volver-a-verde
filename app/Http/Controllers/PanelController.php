@@ -44,9 +44,15 @@ class PanelController extends Controller
             $mes = now()->format('Y-m');
         }
 
+        // Un mes que ya cerró se ve como quedó ese día: saldos, tarjetas, caja y deudas al último día del mes.
+        $corte = $mes !== 'todos' && $mes < now()->format('Y-m')
+            ? CarbonImmutable::createFromFormat('!Y-m', $mes)->endOfMonth()->startOfDay()
+            : CarbonImmutable::today();
+
         return view('flujo', [
             'mes' => $mes,
-            'f' => $finanzas->flujo(soloMes: $mes === 'todos' ? null : $mes),
+            'corte' => $corte,
+            'f' => $finanzas->flujo($corte, $mes === 'todos' ? null : $mes),
             'cuentas' => Cuenta::orderBy('id')->get(),
             'caja' => Cuenta::caja(),
             'usuarios' => User::orderBy('name')->get(),

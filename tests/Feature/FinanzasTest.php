@@ -203,6 +203,11 @@ class FinanzasTest extends TestCase
         $this->get(route('flujo', ['mes' => 'todos']))->assertOk()->assertSee('Mov de octubre')->assertSee('Mov de noviembre');
         $this->get(route('flujo'))->assertOk()->assertSee('Entró este mes')->assertSee('No hay movimientos en este mes');
         $this->get(route('flujo', ['mes' => 'basura']))->assertOk();
+        // Un mes cerrado muestra los saldos como quedaron al último día de ese mes.
+        $this->get(route('flujo', ['mes' => '2026-10']))->assertOk()
+            ->assertSee('al cierre del 31 de octubre de 2026')->assertSee('$100.00')->assertSee('Noviembre 2026');
+        $oct = collect((new Finanzas)->flujo($this->d('2026-10-31'), '2026-10')['cuentas'])->firstWhere('id', $debito->id);
+        $this->assertEqualsWithDelta(100, $oct['saldo'], 0.01);
     }
 
     public function test_socio_registra_renta_en_efectivo_que_cuenta_como_ingreso_del_cuarto(): void
